@@ -1,0 +1,107 @@
+<main>
+  <header>
+    <h1>Доходы и расходы</h1>
+    <label>
+      Месяц
+      <input type="month" [ngModel]="month()" (ngModelChange)="changeMonth($event)" />
+    </label>
+  </header>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  <section class="cards">
+    <div><span>Доходы</span><strong class="income">{{ money(summary().income) }}</strong></div>
+    <div><span>Расходы</span><strong class="expense">{{ money(summary().expense) }}</strong></div>
+    <div><span>Баланс</span><strong>{{ money(summary().balance) }}</strong></div>
+  </section>
+
+  <section>
+    <h2>{{ editId() ? 'Изменить операцию' : 'Новая операция' }}</h2>
+    <form ngNativeValidate (ngSubmit)="submitTransaction()">
+      <select name="category" [(ngModel)]="categoryId" required aria-label="Категория">
+        <option [ngValue]="null">Категория…</option>
+        @for (group of groups; track group.type) {
+          <optgroup [label]="group.title">
+            @for (c of ofType(group.type); track c.id) {
+              <option [ngValue]="c.id">{{ c.name }}</option>
+            }
+          </optgroup>
+        }
+      </select>
+      <input name="amount" type="number" min="0.01" step="0.01" placeholder="Сумма" [(ngModel)]="amount" required />
+      <input name="date" type="date" [(ngModel)]="date" required aria-label="Дата" />
+      <input name="comment" placeholder="Комментарий" [(ngModel)]="comment" />
+      <button>{{ editId() ? 'Сохранить' : 'Добавить' }}</button>
+      @if (editId()) {
+        <button type="button" class="secondary" (click)="resetForm()">Отмена</button>
+      }
+    </form>
+  </section>
+
+  <section>
+    <h2>Операции</h2>
+    @if (transactions().length === 0) {
+      <p class="muted">За этот месяц операций нет.</p>
+    } @else {
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Дата</th><th>Категория</th><th>Комментарий</th><th class="right">Сумма</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (item of transactions(); track item.id) {
+              <tr>
+                <td>{{ formatDate(item.date) }}</td>
+                <td>{{ findCategory(item.categoryId)?.name }}</td>
+                <td>{{ item.comment }}</td>
+                <td class="right" [class.income]="findCategory(item.categoryId)?.type === 'income'"
+                    [class.expense]="findCategory(item.categoryId)?.type === 'expense'">
+                  {{ findCategory(item.categoryId)?.type === 'expense' ? '−' : '+' }}{{ money(item.amount) }}
+                </td>
+                <td class="actions">
+                  <button class="secondary" (click)="edit(item)">Изменить</button>
+                  <button class="secondary" (click)="remove(item)">Удалить</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (summary().byCategory.length > 0) {
+    <section>
+      <h2>По категориям</h2>
+      @for (c of summary().byCategory; track c.categoryId) {
+        <div class="bar">
+          <span>{{ c.name }}</span>
+          <div><i [class]="c.type" [style.width.%]="(c.total / maxTotal()) * 100"></i></div>
+          <span class="right">{{ money(c.total) }}</span>
+        </div>
+      }
+    </section>
+  }
+
+  <section>
+    <h2>Категории</h2>
+    <form ngNativeValidate (ngSubmit)="submitCategory()">
+      <input name="name" placeholder="Название категории" [(ngModel)]="categoryName" required />
+      <select name="type" [(ngModel)]="categoryType" aria-label="Тип категории">
+        <option value="expense">Расход</option>
+        <option value="income">Доход</option>
+      </select>
+      <button>Добавить категорию</button>
+    </form>
+    <ul class="chips">
+      @for (c of categories(); track c.id) {
+        <li [class]="c.type">
+          {{ c.name }}
+          <button [attr.aria-label]="'Удалить категорию ' + c.name" (click)="removeCategory(c.id)">×</button>
+        </li>
+      }
+    </ul>
+  </section>
+</main>

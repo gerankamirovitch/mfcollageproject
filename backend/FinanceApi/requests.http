@@ -1,0 +1,31 @@
+@host = http://localhost:5000
+
+### Все категории
+GET {{host}}/api/categories
+
+### Новая категория
+POST {{host}}/api/categories
+Content-Type: application/json
+
+{ "name": "Здоровье", "type": "expense" }
+
+### Новая операция
+POST {{host}}/api/transactions
+Content-Type: application/json
+
+{ "categoryId": 3, "amount": 1250.50, "date": "2026-12-24", "comment": "Продукты к празднику" }
+
+### Операции за месяц
+GET {{host}}/api/transactions?from=2026-12-01&to=2026-12-31
+
+### Изменить операцию
+PUT {{host}}/api/transactions/1
+Content-Type: application/json
+
+{ "categoryId": 3, "amount": 1400, "date": "2026-12-24", "comment": "Исправлено" }
+
+### Отчёт за месяц
+GET {{host}}/api/summary?from=2026-12-01&to=2026-12-31
+
+### Удалить операцию
+DELETE {{host}}/api/transactions/1

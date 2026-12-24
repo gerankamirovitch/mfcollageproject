@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f3f5f4; color: #1d2522; }
+main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+header label { display: flex; align-items: center; gap: 8px; }
+h1 { margin: 0; font-size: 1.7rem; }
+h2 { margin: 0 0 14px; font-size: 1.1rem; }
+section { background: #fff; border: 1px solid #dfe5e2; border-radius: 12px; padding: 18px; margin-top: 16px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; background: none; border: 0; padding: 0; }
+.cards div { background: #fff; border: 1px solid #dfe5e2; border-radius: 12px; padding: 18px; }
+.cards span { display: block; color: #66736e; margin-bottom: 6px; }
+.cards strong { font-size: 1.5rem; }
+.income { color: #16794a; }
+.expense { color: #b83a3a; }
+
+form { display: flex; flex-wrap: wrap; gap: 8px; }
+input, select, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #c6cfcb; background: #fff; color: inherit; }
+form input, form select { flex: 1 1 140px; min-width: 0; }
+button { background: #1f5c48; border-color: #1f5c48; color: #fff; cursor: pointer; }
+button.secondary { background: #fff; border-color: #c6cfcb; color: #1d2522; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e8edeb; }
+.right { text-align: right; white-space: nowrap; }
+.actions { text-align: right; white-space: nowrap; }
+.actions button { margin-left: 6px; padding: 4px 8px; font-size: .85rem; }
+
+.bar { display: grid; grid-template-columns: 120px 1fr 130px; gap: 10px; align-items: center; margin-bottom: 8px; }
+.bar div { background: #edf1ef; border-radius: 6px; height: 12px; }
+.bar i { display: block; height: 100%; border-radius: 6px; background: currentColor; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 14px 0 0; }
+.chips li { border: 1px solid currentColor; border-radius: 99px; padding: 4px 6px 4px 12px; }
+.chips button { background: none; border: 0; color: inherit; padding: 0 6px; }
+
+.error { background: #fdecec; color: #8f2424; padding: 10px 14px; border-radius: 8px; }
+.muted { color: #66736e; }

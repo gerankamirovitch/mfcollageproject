@@ -1,0 +1,241 @@
+@page "/"
+@inject ApiClient Api
+@inject IJSRuntime JS
+
+<main>
+    <header>
+        <h1>Доходы и расходы</h1>
+        <label>
+            Месяц
+            <input type="month" value="@month" @onchange="ChangeMonth" />
+        </label>
+    </header>
+
+    @if (error is not null)
+    {
+        <p class="error" role="alert">@error</p>
+    }
+
+    <section class="cards">
+        <div><span>Доходы</span><strong class="income">@Money(summary.Income)</strong></div>
+        <div><span>Расходы</span><strong class="expense">@Money(summary.Expense)</strong></div>
+        <div><span>Баланс</span><strong>@Money(summary.Balance)</strong></div>
+    </section>
+
+    <section>
+        <h2>@(editId is null ? "Новая операция" : "Изменить операцию")</h2>
+        <form @onsubmit="SubmitTransaction">
+            <select @bind="categoryId" required aria-label="Категория">
+                <option value="">Категория…</option>
+                <optgroup label="Доходы">
+                    @foreach (var c in categories.Where(c => c.Type == CategoryType.Income))
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </optgroup>
+                <optgroup label="Расходы">
+                    @foreach (var c in categories.Where(c => c.Type == CategoryType.Expense))
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </optgroup>
+            </select>
+            <input type="number" min="0.01" step="0.01" placeholder="Сумма" @bind="amount" required />
+            <input type="date" @bind="date" required aria-label="Дата" />
+            <input placeholder="Комментарий" @bind="comment" />
+            <button type="submit">@(editId is null ? "Добавить" : "Сохранить")</button>
+            @if (editId is not null)
+            {
+                <button type="button" class="secondary" @onclick="ResetForm">Отмена</button>
+            }
+        </form>
+    </section>
+
+    <section>
+        <h2>Операции</h2>
+        @if (transactions.Count == 0)
+        {
+            <p class="muted">За этот месяц операций нет.</p>
+        }
+        else
+        {
+            <div class="scroll">
+                <table>
+                    <thead>
+                        <tr><th>Дата</th><th>Категория</th><th>Комментарий</th><th class="right">Сумма</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in transactions)
+                        {
+                            var category = categories.FirstOrDefault(c => c.Id == item.CategoryId);
+                            var isExpense = category?.Type == CategoryType.Expense;
+                            <tr @key="item.Id">
+                                <td>@item.Date.ToString("dd.MM.yyyy")</td>
+                                <td>@category?.Name</td>
+                                <td>@item.Comment</td>
+                                <td class="right @(isExpense ? "expense" : "income")">
+                                    @(isExpense ? "−" : "+")@Money(item.Amount)
+                                </td>
+                                <td class="actions">
+                                    <button class="secondary" @onclick="() => Edit(item)">Изменить</button>
+                                    <button class="secondary" @onclick="() => Remove(item)">Удалить</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (summary.ByCategory.Count > 0)
+    {
+        <section>
+            <h2>По категориям</h2>
+            @foreach (var c in summary.ByCategory)
+            {
+                <div class="bar">
+                    <span>@c.Name</span>
+                    <div><i class="@Css(c.Type)" style="width: @Percent(c.Total)%"></i></div>
+                    <span class="right">@Money(c.Total)</span>
+                </div>
+            }
+        </section>
+    }
+
+    <section>
+        <h2>Категории</h2>
+        <form @onsubmit="SubmitCategory">
+            <input placeholder="Название категории" @bind="categoryName" required />
+            <select @bind="categoryType" aria-label="Тип категории">
+                <option value="@CategoryType.Expense">Расход</option>
+                <option value="@CategoryType.Income">Доход</option>
+            </select>
+            <button type="submit">Добавить категорию</button>
+        </form>
+        <ul class="chips">
+            @foreach (var c in categories)
+            {
+                <li class="@Css(c.Type)" @key="c.Id">
+                    @c.Name
+                    <button aria-label="Удалить категорию @c.Name"
+                            @onclick="() => Run(() => Api.DeleteCategory(c.Id))">×</button>
+                </li>
+            }
+        </ul>
+    </section>
+</main>
+
+@code {
+    private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+
+    private string month = DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    private List<Category> categories = new();
+    private List<Transaction> transactions = new();
+    private Summary summary = new(0, 0, 0, new());
+    private string? error;
+
+    // Поля формы операции
+    private int? editId;
+    private int? categoryId;
+    private decimal? amount;
+    private DateOnly date = DateOnly.FromDateTime(DateTime.Today);
+    private string comment = "";
+
+    // Поля формы категории
+    private string categoryName = "";
+    private CategoryType categoryType = CategoryType.Expense;
+
+    protected override Task OnInitializedAsync() => Run(() => Task.CompletedTask);
+
+    private static string Money(decimal value) => value.ToString("C2", Russian);
+
+    private static string Css(CategoryType type) => type == CategoryType.Income ? "income" : "expense";
+
+    private string Percent(decimal total) =>
+        (total / summary.ByCategory.Max(c => c.Total) * 100).ToString("0.##", CultureInfo.InvariantCulture);
+
+    private Task ChangeMonth(ChangeEventArgs e)
+    {
+        month = e.Value?.ToString() ?? "";
+        return Run(() => Task.CompletedTask);
+    }
+
+    private Task SubmitTransaction() => Run(async () =>
+    {
+        if (categoryId is null || amount is null)
+            throw new InvalidOperationException("Выберите категорию и укажите сумму");
+
+        await Api.SaveTransaction(editId,
+            new TransactionRequest(categoryId.Value, amount.Value, date, comment));
+        ResetForm();
+    });
+
+    private void Edit(Transaction item)
+    {
+        editId = item.Id;
+        categoryId = item.CategoryId;
+        amount = item.Amount;
+        date = item.Date;
+        comment = item.Comment;
+    }
+
+    private void ResetForm()
+    {
+        editId = null;
+        categoryId = null;
+        amount = null;
+        date = DateOnly.FromDateTime(DateTime.Today);
+        comment = "";
+    }
+
+    private async Task Remove(Transaction item)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Удалить операцию?")) return;
+
+        await Run(async () =>
+        {
+            await Api.DeleteTransaction(item.Id);
+            if (item.Id == editId) ResetForm();
+        });
+    }
+
+    private Task SubmitCategory() => Run(async () =>
+    {
+        await Api.AddCategory(categoryName, categoryType);
+        categoryName = "";
+    });
+
+    // Выполняет действие, обновляет данные и показывает ошибку, если она есть
+    private async Task Run(Func<Task> action)
+    {
+        try
+        {
+            error = null;
+            await action();
+            await Load();
+        }
+        catch (HttpRequestException)
+        {
+            error = "Не удалось связаться с API. Проверьте, что backend запущен.";
+        }
+        catch (InvalidOperationException e)
+        {
+            error = e.Message;
+        }
+    }
+
+    private async Task Load()
+    {
+        var query = "";
+        if (DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", out var from))
+        {
+            var to = from.AddMonths(1).AddDays(-1);
+            query = $"from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+        }
+
+        categories = await Api.GetCategories();
+        transactions = await Api.GetTransactions(query);
+        summary = await Api.GetSummary(query);
+    }
+}
